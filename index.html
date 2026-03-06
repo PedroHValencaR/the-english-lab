@@ -3,25 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The English Lab | Pro Edition</title>
+    <title>The English Lab | Premium English Tips</title>
+    
+    <meta property="og:title" content="The English Lab | Premium Tips">
+    <meta property="og:description" content="Aprenda inglês técnico e prático com dicas exclusivas direto do laboratório.">
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        // Configuração de cores personalizadas para o Dark Mode
         tailwind.config = {
             darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        darkBg: '#0f172a',
-                        darkCard: '#1e293b'
-                    }
-                }
-            }
+            theme: { extend: { colors: { darkBg: '#0f172a', darkCard: '#1e293b' } } }
         }
     </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
     <style>
+        body { font-family: 'Inter', sans-serif; }
         .portable-text p { margin-bottom: 1.2rem; line-height: 1.8; }
         .active-filter { background-color: #4f46e5 !important; color: white !important; }
+        .active-link { color: #4f46e5 !important; border-bottom: 2px solid #4f46e5; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-darkBg dark:text-slate-100 min-h-screen transition-colors duration-300">
@@ -32,73 +31,84 @@
                 THE ENGLISH LAB
             </div>
             
-            <div class="flex items-center gap-4">
-                <button onclick="toggleDarkMode()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:ring-2 ring-indigo-500 transition-all">
-                    <span id="theme-icon" class="text-xl">🌙</span>
-                </button>
-                <div class="hidden md:flex items-center gap-2">
-                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Instructor Mode</span>
-                    <div class="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center text-white font-bold text-xs shadow-lg shadow-indigo-200">P</div>
+            <div class="flex items-center gap-6">
+                <div class="hidden md:flex gap-6 text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <button id="nav-home" onclick="showHome()" class="hover:text-indigo-600 transition">Blog</button>
+                    <button id="nav-about" onclick="showAbout()" class="hover:text-indigo-600 transition">About & CV</button>
                 </div>
+                <button onclick="toggleDarkMode()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:ring-2 ring-indigo-500 transition-all">
+                    <span id="theme-icon">🌙</span>
+                </button>
             </div>
         </div>
     </nav>
 
-    <main id="app-content" class="max-w-6xl mx-auto px-4 py-8">
+    <main id="app-content" class="max-w-6xl mx-auto px-4 py-12">
         </main>
 
+    <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-12 text-center mt-20">
+        <p class="text-slate-500 text-xs font-medium uppercase tracking-widest">
+            © 2026 The English Lab | Software Engineering Portfolio
+        </p>
+    </footer>
+
     <script>
+        // Configurações do Sanity
         const PROJECT_ID = "7hy7zxb4"; 
         const DATASET = "production";
+        
         let allPosts = []; 
         let currentCategory = 'All';
 
-        // Lógica de Dark Mode
-        function toggleDarkMode() {
-            const html = document.documentElement;
-            html.classList.toggle('dark');
-            const isDark = html.classList.contains('dark');
-            document.getElementById('theme-icon').innerText = isDark ? '☀️' : '🌙';
-            localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        }
+        // Query Avançada com Dereferencing (->)
+        const QUERY = encodeURIComponent(`*[_type == "post"] | order(publishedAt desc) {
+            title, "slug": slug.current, "authorName": author->name,
+            "category": categories[0]->title, "imageUrl": mainImage.asset->url,
+            "level": level, excerpt, body, publishedAt
+        }`);
 
-        // Recupera preferência do usuário
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark');
-        }
+        const API_URL = `https://${PROJECT_ID}.api.sanity.io/v2021-10-21/data/query/${DATASET}?query=${QUERY}`;
 
+        // Busca Inicial de Dados
         async function init() {
-            const QUERY = encodeURIComponent(`*[_type == "post"] | order(publishedAt desc) {
-                title, "slug": slug.current, "authorName": author->name,
-                "category": categories[0]->title, "imageUrl": mainImage.asset->url,
-                "level": level, excerpt, body
-            }`);
-            const URL = `https://${PROJECT_ID}.api.sanity.io/v2021-10-21/data/query/${DATASET}?query=${QUERY}`;
-
             try {
-                const response = await fetch(URL);
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error("CORS or Connection Error");
                 const { result } = await response.json();
                 allPosts = result;
                 showHome();
-            } catch (e) { console.error(e); }
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                document.getElementById('app-content').innerHTML = `
+                    <div class="text-center py-20 bg-white dark:bg-darkCard rounded-3xl border border-dashed border-slate-300">
+                        <p class="text-red-500 font-bold">Failed to connect to the Lab.</p>
+                        <p class="text-slate-500 text-sm">Check your Sanity CORS settings for your current URL.</p>
+                    </div>`;
+            }
         }
 
+        // TELA 1: HOME (LISTAGEM + FILTROS)
         function showHome() {
+            updateNavActive('home');
             const container = document.getElementById('app-content');
             container.innerHTML = `
-                <section class="text-center mb-12">
-                    <h1 class="text-4xl md:text-5xl font-black mb-4">English Tips <span class="text-indigo-600">for Pro's</span></h1>
-                    <p class="text-slate-500 dark:text-slate-400 max-w-xl mx-auto italic">Practical laboratory tips to boost your career.</p>
+                <section class="text-center mb-16">
+                    <h1 class="text-5xl font-black mb-4 dark:text-white leading-tight">English Tips <span class="text-indigo-600">for Pro's</span></h1>
+                    <p class="text-slate-500 dark:text-slate-400 italic">Practical laboratory tips from your instructor.</p>
                 </section>
 
                 <div class="mb-10 flex flex-col md:flex-row gap-6 items-center justify-between">
-                    <input type="text" id="search-input" oninput="runFilters()" placeholder="Search tip..." 
-                           class="w-full md:w-96 p-3 rounded-2xl bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 ring-indigo-500 shadow-sm">
-                    
-                    <div class="flex gap-2 p-1 bg-slate-200/50 dark:bg-slate-800 rounded-2xl overflow-x-auto">
+                    <div class="relative w-full md:w-96 group">
+                        <input type="text" id="search-input" oninput="runFilters()" 
+                               placeholder="Search for a tip..." 
+                               class="w-full pl-12 pr-4 py-3 rounded-2xl bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-700 focus:ring-4 focus:ring-indigo-100 outline-none transition shadow-sm">
+                        <span class="absolute left-4 top-3.5 text-slate-300 group-focus-within:text-indigo-500 transition">🔍</span>
+                    </div>
+
+                    <div class="flex gap-2 p-1 bg-slate-200/50 dark:bg-slate-800 rounded-2xl overflow-x-auto w-full md:w-auto">
                         ${['All', 'Grammar', 'Vocabulary', 'Business'].map(cat => `
                             <button onclick="setCategory('${cat}')" 
-                                    class="cat-btn px-4 py-2 rounded-xl text-xs font-bold transition ${currentCategory === cat ? 'active-filter' : 'text-slate-600 dark:text-slate-400'}">
+                                    class="cat-btn px-5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${currentCategory === cat ? 'active-filter' : 'text-slate-600 dark:text-slate-400'}">
                                 ${cat}
                             </button>
                         `).join('')}
@@ -108,6 +118,13 @@
                 <div id="posts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"></div>
             `;
             runFilters();
+            window.scrollTo(0, 0);
+        }
+
+        // LÓGICA DE FILTRAGEM CORRIGIDA (CASE INSENSITIVE)
+        function setCategory(cat) {
+            currentCategory = cat;
+            showHome();
         }
 
         function runFilters() {
@@ -116,33 +133,115 @@
 
             const filtered = allPosts.filter(post => {
                 const matchesSearch = post.title.toLowerCase().includes(searchTerm);
-                const matchesCategory = currentCategory === 'All' || post.category === currentCategory;
+                
+                // Normalização para ignorar maiúsculas/minúsculas na categoria
+                const postCat = post.category ? post.category.trim().toLowerCase() : "";
+                const targetCat = currentCategory.toLowerCase();
+                
+                const matchesCategory = targetCat === 'all' || postCat === targetCat;
                 return matchesSearch && matchesCategory;
             });
 
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-20 text-center text-slate-400 font-medium">No tips found. Try a different search!</div>`;
+                return;
+            }
+
             grid.innerHTML = filtered.map(post => `
-                <article onclick="showPost('${post.slug}')" class="bg-white dark:bg-darkCard rounded-3xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 border border-slate-100 dark:border-slate-800 cursor-pointer group">
+                <article onclick="showPost('${post.slug}')" class="bg-white dark:bg-darkCard rounded-3xl overflow-hidden shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 border border-slate-100 dark:border-slate-800 cursor-pointer group">
                     <div class="h-44 overflow-hidden relative">
                         <img src="${post.imageUrl || 'https://via.placeholder.com/400x200'}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700">
-                        <div class="absolute top-4 left-4 bg-indigo-600 text-white px-3 py-1 rounded-lg text-[10px] font-black uppercase">
+                        <div class="absolute top-4 left-4 bg-indigo-600 text-white px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-tighter">
                             ${post.level || 'Intermediate'}
                         </div>
                     </div>
                     <div class="p-6">
-                        <span class="text-[10px] font-bold text-indigo-500 uppercase">${post.category || 'Tip'}</span>
-                        <h2 class="text-xl font-bold mt-1 mb-3 group-hover:text-indigo-600 transition-colors">${post.title}</h2>
+                        <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">${post.category || 'Lesson'}</span>
+                        <h2 class="text-xl font-bold mt-1 mb-4 group-hover:text-indigo-600 transition-colors dark:text-white leading-tight">${post.title}</h2>
                         <div class="flex items-center justify-between pt-4 border-t border-slate-50 dark:border-slate-700">
-                            <span class="text-[11px] font-bold text-slate-400">BY ${post.authorName ? post.authorName.toUpperCase() : 'ADMIN'}</span>
-                            <span class="text-indigo-500 font-bold text-sm">Read →</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">BY ${post.authorName ? post.authorName.toUpperCase() : 'THE LAB'}</span>
+                            <span class="text-indigo-500 font-bold text-xs uppercase">Read Lesson →</span>
                         </div>
                     </div>
                 </article>
             `).join('');
         }
 
-        // Função de exibir post e renderBody permanecem iguais à anterior...
-        // [Apenas lembre de adicionar as classes dark: no renderBody para os parágrafos]
+        // TELA 2: POST DETALHADO
+        function showPost(slug) {
+            const post = allPosts.find(p => p.slug === slug);
+            const container = document.getElementById('app-content');
 
+            container.innerHTML = `
+                <div class="max-w-3xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <button onclick="showHome()" class="mb-10 text-indigo-600 font-bold hover:translate-x-1 transition flex items-center gap-2">← Back to Lessons</button>
+                    
+                    <img src="${post.imageUrl || 'https://via.placeholder.com/800x400'}" class="w-full h-[350px] object-cover rounded-[2rem] shadow-2xl mb-12 border-4 border-white dark:border-darkCard">
+                    
+                    <div class="flex items-center gap-3 mb-4">
+                        <span class="bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest">${post.category || 'Tip'}</span>
+                        <span class="text-slate-400 text-xs">${post.publishedAt ? new Date(post.publishedAt).toLocaleDateString() : 'Recently'}</span>
+                    </div>
+
+                    <h1 class="text-4xl md:text-5xl font-black mb-10 leading-tight dark:text-white">${post.title}</h1>
+                    
+                    <div class="portable-text text-lg text-slate-700 dark:text-slate-300">
+                        ${renderBody(post.body)}
+                    </div>
+                </div>`;
+            window.scrollTo(0, 0);
+        }
+
+        // TELA 3: SOBRE / CV
+        function showAbout() {
+            updateNavActive('about');
+            const container = document.getElementById('app-content');
+            container.innerHTML = `
+                <div class="max-w-4xl mx-auto bg-white dark:bg-darkCard rounded-[2.5rem] p-8 md:p-16 shadow-2xl border border-slate-100 dark:border-slate-800">
+                    <div class="flex flex-col md:flex-row gap-10 items-center mb-12 border-b border-slate-50 dark:border-slate-800 pb-12">
+                        <div class="w-32 h-32 bg-indigo-600 rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-xl">P</div>
+                        <div class="text-center md:text-left">
+                            <h2 class="text-4xl font-black mb-2 dark:text-white">The English Lab</h2>
+                            <p class="text-indigo-600 font-bold uppercase tracking-widest text-sm">English Instructor & Software Engineering Student</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                        <section>
+                            <h3 class="text-xl font-bold mb-4 border-l-4 border-indigo-600 pl-4 dark:text-white">Expertise</h3>
+                            <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-4">Formado em Administração e instrutor de inglês apaixonado por tecnologia. Atualmente cursando Engenharia de Software.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg text-xs font-bold">Python</span>
+                                <span class="bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg text-xs font-bold">Sanity CMS</span>
+                                <span class="bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg text-xs font-bold">Tailwind</span>
+                            </div>
+                        </section>
+                        <section>
+                            <h3 class="text-xl font-bold mb-4 border-l-4 border-indigo-600 pl-4 dark:text-white">Interests</h3>
+                            <p class="text-slate-600 dark:text-slate-400 leading-relaxed">Entusiasta de D&D, Bloodborne e Hardware. Este blog une a pedagogia do ensino de idiomas com a arquitetura de software moderna.</p>
+                        </section>
+                    </div>
+                </div>`;
+        }
+
+        // UTILITÁRIOS
+        function renderBody(body) {
+            if (!body) return "<p class='italic text-slate-400'>Lesson content is coming soon...</p>";
+            return body.map(block => `<p class="mb-4">${block.children.map(c => c.text).join('')}</p>`).join('');
+        }
+
+        function updateNavActive(page) {
+            document.getElementById('nav-home').className = page === 'home' ? 'active-link' : '';
+            document.getElementById('nav-about').className = page === 'about' ? 'active-link' : '';
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            document.getElementById('theme-icon').innerText = isDark ? '☀️' : '🌙';
+        }
+
+        // Início
         init();
     </script>
 </body>
